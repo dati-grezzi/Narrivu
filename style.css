@@ -86,8 +86,7 @@ html.mode-display body { overflow: hidden; user-select: none; -webkit-user-selec
 .sync.off { color: var(--late); font-size: 1.15rem; font-weight: 600; }
 
 .week, .month { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; overflow: hidden; }
-.week .rows { display: grid; grid-template-rows: repeat(7, minmax(min-content, 1fr)); min-height: 0; overflow: hidden; }
-.week.now .rows { grid-template-rows: minmax(min-content, 1.5fr) repeat(6, minmax(min-content, 1fr)); }
+.week .rows { display: grid; grid-template-rows: repeat(7, minmax(min-content, 1fr)); min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-right: .4rem; }
 .day.gone .items { opacity: .55; }
 
 /* selettore di vista e frecce (tablet) */
@@ -365,3 +364,7 @@ html.mode-display .sheet { left: 50%; right: auto; bottom: auto; top: 50%; trans
 .spesa li.cat { break-after: avoid; }
 .spesa li.cat:first-child { padding-top: 0; }
 [hidden] { display: none !important; }
+
+.week .day { align-items: start; }
+.week .items { align-content: flex-start; padding: .15rem 0; }
+.week .today .items { align-content: center; align-self: stretch; }

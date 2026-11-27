@@ -10,7 +10,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const SYNC_MS = 45000;
 const CATEGORIE = ['Frutta', 'Verdura', 'Frigo', 'Carne', 'Pesce', 'Varie', 'Surgelati', 'Saponi e detersivi']; // ordine = giro del supermercato
 const IDLE_MS = 120000; // tablet: dopo due minuti senza tocchi torna alla settimana corrente
-const VERSION = 'v24'; // tenere uguale a CACHE in sw.js
+const VERSION = 'v26'; // tenere uguale a CACHE in sw.js
 
 /* ---------- utilità ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -221,10 +221,11 @@ function boot() {
 /* Tablet: dopo un po' senza tocchi torna alla settimana corrente e chiude il dettaglio di un giorno */
 function backToToday() {
   if (!isDisplay() || Date.now() - lastTouch < IDLE_MS) return;
-  const away = state.view !== 'week' || state.off !== 0;
+  const rowsEl = $('#rows');
+  const away = state.view !== 'week' || state.off !== 0 || !!(rowsEl && rowsEl.scrollTop > 0);
   const detail = state.sheet && state.sheet.detail;
   if (!away && !detail) return;
-  state.view = 'week'; state.off = 0;
+  state.view = 'week'; state.off = 0; rowsKey = ''; // torna anche in cima
   if (detail) closeSheet(); // ridisegna da sé se serviva
   render();
 }
@@ -371,6 +372,7 @@ function renderDisplay() {
   });
   const spesaMore = spesa.length > 14 ? `<li class="more">+${spesa.length - 14} altri</li>` : '';
 
+  const keep = $('#rows'), keepTop = keep ? keep.scrollTop : 0, key = state.view + ':' + state.off;
   $('#root').innerHTML = `<main class="display">
     <header class="top" data-hold="settings">
       <div class="date"><span class="dow">${esc(fmtDow.format(now))}</span> <span class="dm">${esc(fmtDM.format(now))}</span></div>
@@ -386,9 +388,13 @@ function renderDisplay() {
         <ul>${spesaRows || '<li class="none">La lista è vuota.</li>'}${spesaMore}</ul></section>
     </aside>
   </main>${sheetShell()}`;
+  const r = $('#rows');
+  if (r && key === rowsKey) r.scrollTop = keepTop; // il ridisegno periodico non deve riportare in cima
+  rowsKey = key;
   paintSync($('#sync'));
 }
 
+let rowsKey = '';
 
 /* ----- tablet: settimana e mese ----- */
 function viewNav(label) {
@@ -408,20 +414,16 @@ const legendHtml = () => `<footer class="legend" aria-label="Legenda">
 function weekHtml(now, today) {
   const off = state.off;
   const start = addDays(today, 7 * off);
-  const rows = Array.from({ length: 7 }, (_, i) => addDays(start, i)).map((day, i) => {
+  const rows = Array.from({ length: 7 }, (_, i) => addDays(start, i)).map(day => {
     const isToday = day === today;
     const items = dayItems(day, now);
-    const cap = isToday ? 8 : 4;
-    const shown = items.slice(0, cap).map(chip).join('');
-    const more = items.length > cap ? `<span class="more">+${items.length - cap} altri</span>` : '';
-    const empty = !items.length ? '<span class="none">libero</span>' : '';
     return `<div class="day ${isToday ? 'today' : ''} ${day < today ? 'gone' : ''}" data-act="day" data-day="${day}">
       <div class="dl"><span class="dw">${esc(isToday ? 'oggi' : dowShort(day))}</span><span class="dn">${parseYmd(day).getDate()}</span></div>
-      <div class="items">${shown}${more}${empty}</div></div>`;
+      <div class="items">${items.map(chip).join('') || '<span class="none">libero</span>'}</div></div>`;
   }).join('');
   const label = off === 0 ? 'Prossimi 7 giorni' : fmtDMshort.format(parseYmd(start)).replace('.', '') + ' – ' + fmtDMshort.format(parseYmd(addDays(start, 6))).replace('.', '');
   return `<section class="week ${off === 0 ? 'now' : ''}" aria-label="Settimana">
-    ${viewNav(label)}<div class="rows">${rows}</div>${legendHtml()}</section>`;
+    ${viewNav(label)}<div class="rows" id="rows">${rows}</div>${legendHtml()}</section>`;
 }
 
 function monthHtml(now, today) {
@@ -742,7 +744,7 @@ document.addEventListener('click', ev => {
     case 'clear-bought': state.data.spesa.filter(s => s.stato === 'comprato').forEach(s => remove('Spesa', s.id)); break;
     case 'view': state.view = t.dataset.v; state.off = 0; render(); break;
     case 'nav': state.off += Number(t.dataset.d); render(); break;
-    case 'today': state.view = 'week'; state.off = 0; render(); break;
+    case 'today': state.view = 'week'; state.off = 0; rowsKey = ''; render(); break;
     case 'day': showDay(t.dataset.day); break;
     case 'sp': state.sp = t.dataset.v; render(); break;
     case 'settings': openSettings(); break;
