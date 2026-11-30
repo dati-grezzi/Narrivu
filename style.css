@@ -80,6 +80,8 @@ html.mode-display body { overflow: hidden; user-select: none; -webkit-user-selec
   padding-bottom: .9rem;
 }
 .top .date { font-size: 3.5rem; font-weight: 700; letter-spacing: -.02em; line-height: 1; flex: 1; }
+.top .wx { display: flex; align-items: baseline; gap: .5rem; font-size: 3.5rem; font-weight: 500; letter-spacing: -.02em; line-height: 1; }
+.top .wx svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .top .clock { font-size: 3.5rem; font-weight: 500; letter-spacing: -.02em; line-height: 1; }
 
 .sync.ok::before { content: ""; display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; background: var(--good); vertical-align: middle; }

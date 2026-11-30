@@ -10,7 +10,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const SYNC_MS = 45000;
 const CATEGORIE = ['Frutta', 'Verdura', 'Frigo', 'Carne', 'Pesce', 'Varie', 'Surgelati', 'Saponi e detersivi']; // ordine = giro del supermercato
 const IDLE_MS = 120000; // tablet: dopo due minuti senza tocchi torna alla settimana corrente
-const VERSION = 'v26'; // tenere uguale a CACHE in sw.js
+const VERSION = 'v27'; // tenere uguale a CACHE in sw.js
 
 /* ---------- utilità ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -56,6 +56,52 @@ const ICON = {
   right: '<svg viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></svg>'
 };
+const WX = {
+  sole: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/>',
+  luna: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
+  parz: '<circle cx="8.5" cy="8" r="2.8"/><path d="M8.5 2v1.4M2.6 8H4M4.3 3.8l1 1M12.7 3.8l-1 1"/><path d="M8 20h9.5a3.7 3.7 0 0 0 .4-7.4A5 5 0 0 0 8.3 13.6 3.2 3.2 0 0 0 8 20z"/>',
+  nuvola: '<path d="M7 19h10.5a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.8 1.4A3.4 3.4 0 0 0 7 19z"/>',
+  pioggia: '<path d="M7 15h10.5a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.8 1.4A3.4 3.4 0 0 0 7 15z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/>',
+  neve: '<path d="M7 14.5h10.5a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.8 1.4A3.4 3.4 0 0 0 7 14.5z"/><path d="M8.5 18.5h.01M12.5 20h.01M16.5 18.5h.01M10.5 22h.01M14.5 22h.01"/>',
+  temporale: '<path d="M7 14.5h10.5a4 4 0 0 0 .4-8 5.6 5.6 0 0 0-10.8 1.4A3.4 3.4 0 0 0 7 14.5z"/><path d="M12.5 15l-2.5 3.5h3l-2 3.5"/>',
+  nebbia: '<path d="M4 9h16M6 13h13M4 17h16M7 21h10"/>'
+};
+// codice WMO di Open-Meteo -> simbolo
+function wxKind(code, day) {
+  if (code === 0) return day ? 'sole' : 'luna';
+  if (code === 1 || code === 2) return day ? 'parz' : 'nuvola';
+  if (code === 3) return 'nuvola';
+  if (code === 45 || code === 48) return 'nebbia';
+  if (code >= 71 && code <= 77 || code === 85 || code === 86) return 'neve';
+  if (code >= 95) return 'temporale';
+  if (code >= 51) return 'pioggia';
+  return 'nuvola';
+}
+const WX_LABEL = { sole: 'Sereno', luna: 'Sereno', parz: 'Parzialmente nuvoloso', nuvola: 'Nuvoloso', pioggia: 'Pioggia', neve: 'Neve', temporale: 'Temporale', nebbia: 'Nebbia' };
+// Località predefinita: Civitanova Marche
+const WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=43.3057&longitude=13.7219&current=temperature_2m,weather_code,is_day&timezone=auto';
+const WX_EVERY = 15 * 60 * 1000, WX_MAXAGE = 3 * 3600 * 1000;
+function wxLoad() {
+  try { const m = JSON.parse(localStorage.getItem('narrivu.meteo') || 'null'); if (m && m.t) state.meteo = m; } catch (e) {}
+}
+async function wxFetch() {
+  if (!isDisplay()) return;
+  try {
+    const res = await fetch(WX_URL, { cache: 'no-store' });
+    if (!res.ok) return;
+    const c = (await res.json()).current;
+    if (!c || typeof c.temperature_2m !== 'number') return;
+    state.meteo = { t: Date.now(), temp: c.temperature_2m, code: c.weather_code, day: c.is_day === 1 };
+    try { localStorage.setItem('narrivu.meteo', JSON.stringify(state.meteo)); } catch (e) {}
+    render();
+  } catch (e) { /* senza rete resta l'ultimo valore */ }
+}
+function meteoHtml() {
+  const m = state.meteo;
+  if (!m || Date.now() - m.t > WX_MAXAGE) return '';
+  const k = wxKind(m.code, m.day);
+  return `<div class="wx" title="${WX_LABEL[k]}"><svg viewBox="0 0 24 24" role="img" aria-label="${WX_LABEL[k]}">${WX[k]}</svg><span>${Math.round(m.temp)}°</span></div>`;
+}
 const ico = n => '<span class="ico" aria-hidden="true">' + ICON[n] + '</span>';
 
 /* ---------- stato ---------- */
@@ -213,6 +259,7 @@ function boot() {
   setInterval(() => { if (!document.hidden) refresh(); }, SYNC_MS);
   setInterval(() => { if (isDisplay()) render(); }, 30000);
   setInterval(backToToday, 5000);
+  if (isDisplay()) { wxLoad(); wxFetch(); setInterval(wxFetch, WX_EVERY); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); wake(); } });
   window.addEventListener('online', () => refresh());
   wake();
@@ -376,6 +423,7 @@ function renderDisplay() {
   $('#root').innerHTML = `<main class="display">
     <header class="top" data-hold="settings">
       <div class="date"><span class="dow">${esc(fmtDow.format(now))}</span> <span class="dm">${esc(fmtDM.format(now))}</span></div>
+      ${meteoHtml()}
       <div class="clock">${pad(now.getHours())}:${pad(now.getMinutes())}</div>
       <div id="sync" class="sync"></div>
       <small class="ver dver">${VERSION}</small>
